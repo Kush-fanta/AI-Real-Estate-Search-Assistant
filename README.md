@@ -110,3 +110,4 @@ Follow these steps to run the project locally.
         * `3BHK ready-to-move in Pune under 1.2 crore`
         * `Furnished apartment in Mumbai with 2 bathrooms under 80 lakhs`
         * `Spacious 2BHK with a lift`
+### Try the application now - https://ai-real-estate-search-assistant-l5iqcnauvuu4grfxkwthmf.streamlit.app/
