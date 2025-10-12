@@ -100,7 +100,7 @@ Follow these steps to run the project locally.
 
 1.  **Run the Streamlit app from your terminal:**
     ```bash
-    streamlit run app.py
+    streamlit run main.py
     ```
 
 2.  **Use the Chatbot:**
