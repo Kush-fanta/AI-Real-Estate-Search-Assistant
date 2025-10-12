@@ -1,0 +1,7 @@
+streamlit
+pandas
+langchain-google-genai
+langgraph
+langchain
+typing
+re
