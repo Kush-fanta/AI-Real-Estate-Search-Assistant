@@ -2,7 +2,7 @@
 
 This project is an intelligent, conversational AI chatbot designed to help users find real estate properties using natural language queries instead of traditional filters. The application is built with Streamlit and powered by Google's Gemini model, orchestrated through a LangGraph workflow.
 
-## ✨ Features
+## Features
 
 * **Conversational Interface:** A simple, ChatGPT-like UI for intuitive user interaction.
 * **Natural Language Understanding:** Parses complex queries like "3BHK ready-to-move in Pune under 1.2 crore" into structured search filters.
@@ -12,7 +12,7 @@ This project is an intelligent, conversational AI chatbot designed to help users
 
 ---
 
-## 🛠️ Tech Stack
+## Tech Stack
 
 * **Frontend:** Streamlit
 * **Backend & Orchestration:** LangGraph
@@ -36,7 +36,7 @@ The foundation of the chatbot is a clean, unified dataset. The initial data was 
     * Columns were renamed for clarity (e.g., `type` to `BHK`).
     * New, clean columns were created (`BHK_Numeric`, `PossessionStatus`) to make filtering precise.
     * A key decision was made to keep the `fullAddress` column intact and delegate location-based searching (City, Locality) to the LLM and Pandas' string matching, simplifying the data pipeline.
-3.  **Final Output:** This process results in a single `cleaned_properties.csv` file, which acts as the sole source of truth for the live application, making it fast and efficient.
+3.  **Final Output:** This process results in a single `cleaned_properties_simplified.csv` file, which acts as the sole source of truth for the live application, making it fast and efficient.
 
 ### 2. Live Chatbot Application (LangGraph Workflow)
 
@@ -70,8 +70,8 @@ Follow these steps to run the project locally.
 
 1.  **Clone the repository:**
     ```bash
-    git clone <your-repo-url>
-    cd <your-repo-name>
+    git clone https://github.com/Kush-fanta/AI-Real-Estate-Search-Assistant/tree/main
+    cd AI-Real-Estate-Search-Assistant
     ```
 
 2.  **Create a virtual environment:**
@@ -87,16 +87,14 @@ Follow these steps to run the project locally.
     pandas
     langchain-google-genai
     langgraph
+    langchain
+    typing
+    re
     ```
     Then, install the packages:
     ```bash
     pip install -r requirements.txt
     ```
-
-4.  **Prepare the Data:**
-    * Place your four original CSV files (e.g., `project.csv`) in the project directory.
-    * Run the data preparation script (e.g., `prepare_data.py`) to generate the `cleaned_properties.csv` file.
-    * Ensure the final `cleaned_properties.csv` is in the root directory.
 
 ### 3. Running the Application
 
