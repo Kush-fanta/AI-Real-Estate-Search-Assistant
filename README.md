@@ -89,7 +89,6 @@ Follow these steps to run the project locally.
     langgraph
     langchain
     typing
-    re
     ```
     Then, install the packages:
     ```bash
