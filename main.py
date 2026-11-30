@@ -1,29 +1,89 @@
 import streamlit as st
-from langchain_google_genai import ChatGoogleGenerativeAI 
+from dotenv import load_dotenv
+from langchain_openai import ChatOpenAI
 from langgraph.graph import StateGraph, START, END
-from typing import List, Optional, TypedDict, Dict, Any
+from typing import List, Literal, Optional, TypedDict, Dict, Any, Union
 from langchain_core.prompts import PromptTemplate
+from pydantic import BaseModel, Field
 import pandas as pd
 import json
+import os
 import re
+
+load_dotenv()
+
+OPENROUTER_BASE_URL = "https://openrouter.ai/api/v1"
+DEFAULT_LLM_MODEL = "baidu/ernie-5.5-flash-preview:free"
+
+
+def get_secret(name):
+    """Read a setting from Streamlit secrets, falling back to environment variables / .env."""
+    try:
+        value = st.secrets.get(name)
+    except Exception:  # st.secrets raises when no secrets.toml exists
+        value = None
+    return value or os.getenv(name)
+
+
+def strip_think(text):
+    """Remove any <think>...</think> reasoning block a reasoning model may put in its reply."""
+    return re.sub(r"<think>.*?</think>", "", text, flags=re.DOTALL).strip()
+
+
+def parse_json_filters(text):
+    """Parse a JSON object from an LLM reply, tolerating think blocks, ```json fences and extra prose."""
+    content = strip_think(text)
+    fenced = re.search(r"```(?:json)?\s*(.*?)```", content, flags=re.DOTALL | re.IGNORECASE)
+    if fenced:
+        content = fenced.group(1)
+    start, end = content.find("{"), content.rfind("}")
+    if start != -1 and end > start:
+        content = content[start:end + 1]
+    filters = json.loads(content.strip())
+    if not isinstance(filters, dict):
+        raise ValueError("Expected a JSON object")
+    return filters
+
+
+class Range(BaseModel):
+    min: Optional[float] = None
+    max: Optional[float] = None
+
+
+class PropertyFilters(BaseModel):
+    """Search filters extracted from the user's query. Leave a field null unless the query mentions it."""
+    City: Optional[str] = None
+    BHK_Numeric: Optional[Union[int, List[int]]] = None
+    Price: Optional[Range] = Field(None, description="Price range in rupees")
+    PossessionStatus: Optional[Literal["Ready-to-move", "Under Construction"]] = None
+    Bathrooms: Optional[int] = Field(None, description="Minimum bathrooms")
+    Balconies: Optional[int] = Field(None, description="Minimum balconies")
+    Furnishing: Optional[Literal["Furnished", "Semi-Furnished", "Unfurnished"]] = None
+    Lift: Optional[bool] = Field(None, description="True if a lift is required")
+    CarpetArea: Optional[Range] = Field(None, description="Carpet area range in sq.ft")
+    Pincode: Optional[Union[str, List[str]]] = None
+
+
+LLM_MODEL = get_secret("OPENROUTER_MODEL") or DEFAULT_LLM_MODEL
 
 st.set_page_config(page_title="Real Estate AI Search", page_icon="🏡")
 st.title("🏡 AI Property Search Assistant")
 with st.sidebar:
     st.header("Configuration")
-    # Use st.text_input with type="password" to hide the key
-    google_api_key = st.text_input(
-        "Enter your Google API Key", 
-        type="password",
-        help="Get your key from Google AI Studio."
-    )
-    if google_api_key:
-        st.session_state.google_api_key = google_api_key
-        st.success("API Key saved for this session!")
+    openrouter_api_key = get_secret("OPENROUTER_API_KEY")
+    if openrouter_api_key:
+        st.success("OpenRouter API key loaded from secrets.")
+    else:
+        # Use st.text_input with type="password" to hide the key
+        openrouter_api_key = st.text_input(
+            "OpenRouter API Key",
+            type="password",
+            help="Get your key from https://openrouter.ai/keys."
+        )
 
 
-if "google_api_key" in st.session_state:
-    model = ChatGoogleGenerativeAI(model="gemini-2.5-flash", google_api_key=google_api_key, temperature=0.2)
+if openrouter_api_key:
+    model = ChatOpenAI(model=LLM_MODEL, api_key=openrouter_api_key, base_url=OPENROUTER_BASE_URL, temperature=0.2)
     
     class MessageState(TypedDict):
         user_query: str
@@ -77,23 +137,32 @@ if "google_api_key" in st.session_state:
             template=template_string,
         )
         
-        chain = prompt | model
-        response = chain.invoke({"user_query": state['user_query']})
+        prompt_value = prompt.invoke({"user_query": state['user_query']})
+        
+        # Prefer structured output (JSON schema from PropertyFilters); fall back to parsing the plain-text reply.
+        # The schema is passed as a dict so a malformed reply becomes a parsing_error instead of an exception.
+        raw_text = ""
+        try:
+            result = model.with_structured_output(
+                PropertyFilters.model_json_schema(), method="json_schema", include_raw=True
+            ).invoke(prompt_value)
+            raw_text = result["raw"].text
+            if isinstance(result["parsed"], dict):
+                filters = {key: value for key, value in result["parsed"].items() if value is not None}
+                print(f"Extracted filters: {filters}")
+                return {"extracted_filters": filters}
+        except Exception as e:
+            print(f"Structured output failed, falling back to plain JSON: {e}")
         
         try:
-            content = response.content.strip()
-            if content.startswith("```"):
-                content = content.split("```")[1]
-                if content.startswith("json"):
-                    content = content[4:]
-            content = content.strip()
-            
-            filters = json.loads(content)
+            if not raw_text:
+                raw_text = model.invoke(prompt_value).text
+            filters = parse_json_filters(raw_text)
             print(f"Extracted filters: {filters}")
             return {"extracted_filters": filters}
-        except (json.JSONDecodeError, IndexError) as e:
+        except Exception as e:
             print(f"Error parsing JSON: {e}")
-            print(f"Raw response: {response.content}")
+            print(f"Raw response: {raw_text}")
             return {"extracted_filters": {}}
     
     def apply_filters(df: pd.DataFrame, filters: Dict[str, Any]) -> pd.DataFrame:
@@ -267,7 +336,7 @@ if "google_api_key" in st.session_state:
             "sample_results": '\n'.join(sample_results) if sample_results else 'No properties found'
         })
         
-        return {"final_summary": response.content}
+        return {"final_summary": strip_think(response.text)}
     
     # Build the workflow
     workflow = StateGraph(MessageState)
@@ -308,4 +377,4 @@ if "google_api_key" in st.session_state:
     
         st.session_state.messages.append({"role": "assistant", "content": summary})  
 else:
-    st.info("Please enter your Google API Key in the sidebar to begin.")
+    st.info("Please enter your OpenRouter API Key in the sidebar to begin.")

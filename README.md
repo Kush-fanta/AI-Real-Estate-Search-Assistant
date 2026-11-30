@@ -1,6 +1,6 @@
 # AI Real Estate Search Assistant
 
-This project is an intelligent, conversational AI chatbot designed to help users find real estate properties using natural language queries instead of traditional filters. The application is built with Streamlit and powered by Google's Gemini model, orchestrated through a LangGraph workflow.
+This project is an intelligent, conversational AI chatbot designed to help users find real estate properties using natural language queries instead of traditional filters. The application is built with Streamlit and powered by Baidu's ERNIE model (via OpenRouter), orchestrated through a LangGraph workflow.
 
 ## Features
 
@@ -8,7 +8,7 @@ This project is an intelligent, conversational AI chatbot designed to help users
 * **Natural Language Understanding:** Parses complex queries like "3BHK ready-to-move in Pune under 1.2 crore" into structured search filters.
 * **Intelligent Fallback Search:** If an exact match isn't found, the system automatically relaxes less critical filters (e.g., furnishing, possession status) to provide the next-best results.
 * **Dynamic AI Summaries:** Generates concise, helpful summaries of the search results, grounded strictly in the provided data to prevent hallucinations.
-* **Secure API Key Management:** Allows users to input their own Google API key via a secure sidebar input for the session.
+* **Secure API Key Management:** Reads the OpenRouter API key from Streamlit secrets / environment variables, or lets users enter their own key via a secure sidebar input for the session.
 
 ---
 
@@ -16,8 +16,8 @@ This project is an intelligent, conversational AI chatbot designed to help users
 
 * **Frontend:** Streamlit
 * **Backend & Orchestration:** LangGraph
-* **Language Model (LLM):** Google Gemini Pro / Gemini 2.5 Flash
-* **Core Libraries:** LangChain, Pandas
+* **Language Model (LLM):** `baidu/ernie-5.5-flash-preview:free` via [OpenRouter](https://openrouter.ai) (OpenAI-compatible API through `langchain-openai`); override with `OPENROUTER_MODEL`
+* **Core Libraries:** LangChain (`langchain-core`, `langchain-openai`), Pydantic, Pandas
 * **Language:** Python
 
 ---
@@ -43,8 +43,8 @@ The foundation of the chatbot is a clean, unified dataset. The initial data was 
 The chatbot's logic is orchestrated by LangGraph, which manages the flow of information through a series of nodes.
 
 1.  **Node 1: Extract Features**
-    * The user's query is sent to the Gemini LLM with a carefully engineered prompt.
-    * This prompt instructs the LLM to act as an expert filter extraction system, converting the natural language query into a structured **JSON object**.
+    * The user's query is sent to the LLM with a carefully engineered prompt.
+    * This prompt instructs the LLM to act as an expert filter extraction system, converting the natural language query into a structured **JSON object** (requested as structured output against a Pydantic schema, with a fallback that parses JSON from the plain-text reply, including ```json fenced blocks).
 
 2.  **Node 2: Retrieve Properties**
     * This node acts as the core search engine, receiving the JSON filters.
@@ -52,7 +52,7 @@ The chatbot's logic is orchestrated by LangGraph, which manages the flow of info
     * **Intelligent Fallback:** If the strict search yields no results, it begins a progressive relaxation process, removing the least important filters one by one (e.g., `Balconies`, `Furnishing`) and re-running the search until results are found.
 
 3.  **Node 3: Generate Summary**
-    * The final list of properties (and any notes about relaxed filters) is passed to the Gemini LLM.
+    * The final list of properties (and any notes about relaxed filters) is passed to the LLM.
     * A second, distinct prompt instructs it to generate a short, conversational summary based *only* on the provided data, preventing the AI from inventing information.
 
 ---
@@ -63,14 +63,14 @@ Follow these steps to run the project locally.
 
 ### 1. Prerequisites
 
-* Python 3.9+
-* An active Google API Key from Google AI Studio.
+* Python 3.11+
+* An OpenRouter API key (https://openrouter.ai/keys).
 
 ### 2. Installation
 
 1.  **Clone the repository:**
     ```bash
-    git clone https://github.com/Kush-fanta/AI-Real-Estate-Search-Assistant/tree/main
+    git clone https://github.com/Kush-fanta/AI-Real-Estate-Search-Assistant.git
     cd AI-Real-Estate-Search-Assistant
     ```
 
@@ -87,14 +87,27 @@ Follow these steps to run the project locally.
     pandas>=2.2,<4
     langgraph>=1.2,<2
     langchain-core>=1.0,<2
-    langchain-google-genai>=4.0,<5
+    langchain-openai>=1.8,<2
+    python-dotenv>=1.0,<2
     ```
     Then, install the packages:
     ```bash
     pip install -r requirements.txt
     ```
 
-### 3. Running the Application
+### 3. Secrets
+
+The app reads these keys, first from Streamlit secrets and then from environment variables (a local `.env` file is loaded too):
+
+| Key | Required | Purpose |
+| --- | --- | --- |
+| `OPENROUTER_API_KEY` | Yes (or enter it in the sidebar) | OpenRouter API key |
+| `OPENROUTER_MODEL` | No | OpenRouter model ID; defaults to `baidu/ernie-5.5-flash-preview:free` |
+
+* **Locally:** copy `.streamlit/secrets.toml.example` to `.streamlit/secrets.toml` and fill in your key (or copy `.env.example` to `.env`). Both files are git-ignored.
+* **Streamlit Community Cloud:** open your app's **App settings → Secrets** and paste the same `KEY = "value"` lines.
+
+### 4. Running the Application
 
 1.  **Run the Streamlit app from your terminal:**
     ```bash
@@ -103,7 +116,7 @@ Follow these steps to run the project locally.
 
 2.  **Use the Chatbot:**
     * Your browser will open the application.
-    * Enter your Google API Key in the sidebar on the left.
+    * If `OPENROUTER_API_KEY` is not configured as a secret, enter your OpenRouter API key in the sidebar on the left.
     * Start chatting! Try queries like:
         * `3BHK ready-to-move in Pune under 1.2 crore`
         * `Furnished apartment in Mumbai with 2 bathrooms under 80 lakhs`
