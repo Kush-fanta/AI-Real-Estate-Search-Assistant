@@ -2,7 +2,7 @@ import streamlit as st
 from langchain_google_genai import ChatGoogleGenerativeAI 
 from langgraph.graph import StateGraph, START, END
 from typing import List, Optional, TypedDict, Dict, Any
-from langchain.prompts import PromptTemplate
+from langchain_core.prompts import PromptTemplate
 import pandas as pd
 import json
 import re

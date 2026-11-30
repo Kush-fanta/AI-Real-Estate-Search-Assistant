@@ -81,14 +81,13 @@ Follow these steps to run the project locally.
     ```
 
 3.  **Install dependencies:**
-    Create a `requirements.txt` file with the following content:
+    The repository's `requirements.txt` contains:
     ```
-    streamlit
-    pandas
-    langchain-google-genai
-    langgraph
-    langchain
-    typing
+    streamlit>=1.40,<2
+    pandas>=2.2,<4
+    langgraph>=1.2,<2
+    langchain-core>=1.0,<2
+    langchain-google-genai>=4.0,<5
     ```
     Then, install the packages:
     ```bash
