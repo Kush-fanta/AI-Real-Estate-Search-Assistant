@@ -70,16 +70,21 @@ st.set_page_config(page_title="Real Estate AI Search", page_icon="🏡")
 st.title("🏡 AI Property Search Assistant")
 with st.sidebar:
     st.header("Configuration")
-    openrouter_api_key = get_secret("OPENROUTER_API_KEY")
-    if openrouter_api_key:
-        st.success("OpenRouter API key loaded from secrets.")
-    else:
-        # Use st.text_input with type="password" to hide the key
-        openrouter_api_key = st.text_input(
-            "OpenRouter API Key",
-            type="password",
-            help="Get your key from https://openrouter.ai/keys."
-        )
+    # The app's own key (Streamlit secrets / env) is used by default.
+    # Visitors may optionally paste their own key, which then takes priority.
+    default_api_key = get_secret("OPENROUTER_API_KEY")
+    user_api_key = st.text_input(
+        "OpenRouter API Key (optional)" if default_api_key else "OpenRouter API Key",
+        type="password",
+        help="Optional: use your own key from https://openrouter.ai/keys. "
+             "Leave empty to use the app's built-in key." if default_api_key
+             else "Get your key from https://openrouter.ai/keys.",
+    ).strip()
+    openrouter_api_key = user_api_key or default_api_key
+    if user_api_key:
+        st.caption("Using your OpenRouter API key.")
+    elif default_api_key:
+        st.caption("Using the app's built-in OpenRouter key.")
 
 
 if openrouter_api_key:
